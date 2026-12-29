@@ -111,9 +111,11 @@ async function tableta(code: unknown, ip: string) {
 }
 // qué aparato usa cada identificador, cuándo se le vio por última vez y desde dónde
 async function visto(k: string, b: O, ip: string) {
-  if (!idOk(b.dev)) return; const n = (x: unknown, m: number) => typeof x === "number" && Number.isFinite(x) && Math.abs(x) <= m, g = b.geo && n(b.geo.lat, 90) && n(b.geo.lon, 180) ? { lat: b.geo.lat, lon: b.geo.lon, prec: Math.min(1e6, Math.round(Number(b.geo.prec) || 0)) } : {};
+  // una página abierta antes de que existiera este control no manda su número: se apunta igual, hasta que se recargue
+  const vieja = !idOk(b.dev); if (vieja) b = { ...b, dev: "antigua", ap: "Página antigua: recárgala en la tableta" }; else await q(sb.from("tabletas").delete().eq("k", k).eq("dev", "antigua"));
+  const n = (x: unknown, m: number) => typeof x === "number" && Number.isFinite(x) && Math.abs(x) <= m, g = b.geo && n(b.geo.lat, 90) && n(b.geo.lon, 180) ? { lat: b.geo.lat, lon: b.geo.lon, prec: Math.min(1e6, Math.round(Number(b.geo.prec) || 0)) } : {};
   const o = { ap: txt(b.ap, 60), ip: txt(ip, 60), visto: new Date().toISOString(), ...(b.nueva ? { desde: new Date().toISOString() } : {}), fuera: null, ...g }, ya = await q(sb.from("tabletas").select("dev").eq("k", k).eq("dev", b.dev).maybeSingle());
-  if (ya) await q(sb.from("tabletas").update(o).eq("k", k).eq("dev", b.dev)); else { const { count } = await sb.from("tabletas").select("dev", { count: "exact", head: true }).eq("k", k); if ((count ?? 0) < 50) await sb.from("tabletas").insert({ k, dev: b.dev, ...o }); }
+  if (ya) await q(sb.from("tabletas").update(o).eq("k", k).eq("dev", b.dev)); else { const { count } = await sb.from("tabletas").select("dev", { count: "exact", head: true }).eq("k", k); if ((count ?? 0) < 50) await q(sb.from("tabletas").insert({ k, dev: b.dev, ...o })); }
 }
 async function tabDatos(T: Awaited<ReturnType<typeof tableta>>) {
   const h = mad().f, { P } = await plantilla(), per: Record<string, O> = {}, out: O[] = [{ c: "cfg", id: "main", d: { ...cfgMin(T.cfg), mov: {}, tabs: { [T.k]: T.t } } }];
