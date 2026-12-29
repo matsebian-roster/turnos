@@ -22,7 +22,9 @@ if(M==='panel'){
     const o={c,avisa:id=>{pen.add(id);tm=tm||setTimeout(cambia,120)},todo};oyen.add(o);return()=>{viva=false;oyen.delete(o)}}}};
  const oyen=new Set();let enV=0;const esc1=async f=>{enV++;try{return await f()}finally{enV--}};
  const canal=()=>{let ya=0;sb.channel('docs').on('postgres_changes',{event:'*',schema:'public',table:'docs'},p=>{const r=p.new?.id?p.new:p.old;oyen.forEach(o=>o.c===r?.c&&o.avisa(r.id))}).subscribe(s=>{if(s==='SUBSCRIBED'){if(ya)oyen.forEach(o=>o.todo());ya=1}});
-  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now()-ult>3e5){ult=Date.now();oyen.forEach(o=>o.todo())}});let ult=Date.now()};
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now()-ult>3e5){ult=Date.now();oyen.forEach(o=>o.todo())}});let ult=Date.now();
+  /* red de seguridad si se corta el directo: cada 5 s pregunta solo qué ha cambiado */
+  let cur=null,vis={},ocup=0;const mira=async()=>{if(document.hidden||ocup)return;ocup=1;try{let q=sb.from('docs').select('c,id,t');if(cur)q=q.gt('t',new Date(cur-60000).toISOString());const R=ck(await q.order('t',{ascending:false}).limit(cur?200:30)),pr=!cur;for(const x of R){const k=x.c+'/'+x.id;if(vis[k]===x.t)continue;vis[k]=x.t;cur=Math.max(cur||0,Math.min(+new Date(x.t),Date.now()));if(!pr)oyen.forEach(o=>o.c===x.c&&o.avisa(x.id))}cur??=Date.now()}catch{}finally{ocup=0}};mira();setInterval(mira,5000);document.addEventListener('visibilitychange',mira)};
  const doc=ruta=>{const[c,id]=ruta.split('/');return{
   get:async()=>{const r=ck(await sb.from('docs').select('d').eq('c',c).eq('id',id).maybeSingle());return snapD(id,r?.d)},
   set:d=>esc1(async()=>{ck(await sb.from('docs').upsert({c,id,d,t:new Date().toISOString()}))}),
@@ -77,6 +79,6 @@ if(MO!=='panel'){const V0=(document.querySelector('script[src*="web.js"]')?.src.
 if(MO==='panel'){const V0=(document.querySelector('script[src*="web.js"]')?.src.split('v=')[1])||'';let ult=0;const mira=async()=>{if(document.hidden||Date.now()-ult<60000||document.getElementById('webnv'))return;ult=Date.now();try{const v=(await(await fetch('version.txt?'+ult,{cache:'no-store'})).text()).trim();if(!v||!V0||v===V0)return;const b=document.createElement('button');b.id='webnv';b.className='b p';b.textContent='Hay una versión nueva: actualizar';b.style.cssText='position:fixed;left:18px;bottom:18px;z-index:45;box-shadow:0 4px 16px #0004';b.onclick=()=>{window.__t.A.recarga()};document.body.append(b)}catch{}};setInterval(mira,120000);document.addEventListener('visibilitychange',mira);addEventListener('focus',mira)}
 window.claude={use:n=>ns[n]||Promise.resolve(null)};
 /* archivos privados: se abren con un enlace que caduca */
-const B='/_blob/';new MutationObserver(()=>document.querySelectorAll(`img[src^="${B}"]`).forEach(i=>{const a=i.getAttribute('src').slice(B.length);i.removeAttribute('src');WEB.url?.(a).then(u=>i.src=u).catch(()=>{i.alt='No se ha podido abrir la foto'})})).observe(document.documentElement,{childList:true,subtree:true});
+const B='/_blob/',UG={},url=a=>{const g=UG[a];if(g&&g.t>Date.now())return g.p;const p=WEB.url(a);UG[a]={p,t:Date.now()+24e4};p.catch(()=>delete UG[a]);return p};new MutationObserver(()=>document.querySelectorAll(`img[src^="${B}"]`).forEach(i=>{const a=i.getAttribute('src').slice(B.length);i.removeAttribute('src');if(WEB.url)url(a).then(u=>i.src=u).catch(()=>{i.alt='No se ha podido abrir la foto'})})).observe(document.documentElement,{childList:true,subtree:true});
 document.addEventListener('click',e=>{const a=e.target.closest?.(`a[href^="${B}"]`);if(!a)return;e.preventDefault();const w=window.open('','_blank');WEB.url(a.getAttribute('href').slice(B.length)).then(u=>{if(w)w.location=u;else location.href=u}).catch(()=>{w?.close()})});
 }
