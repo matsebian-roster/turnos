@@ -72,6 +72,8 @@ if(M==='panel'){
  WEB.trae=()=>{if(!cola)return trae().then(()=>{WEB.falla=''}).catch(e=>{WEB.falla=e.message})};setInterval(()=>{if(!document.hidden)WEB.trae()},M==='fichar'?30000:60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)WEB.trae()});
 }
 ns.downloads=Promise.resolve({save:async({filename,data})=>{const u=URL.createObjectURL(data instanceof Blob?data:new Blob([data])),a=document.createElement('a');a.href=u;a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000)}});
+/* la tableta y el móvil no se cierran nunca: se ponen al día solos cuando hay versión nueva y nadie los está usando */
+if(M!=='panel'){const V0=(document.querySelector('script[src*="web.js"]')?.src.split('v=')[1])||'';let uso=Date.now();addEventListener('pointerdown',()=>uso=Date.now(),true);addEventListener('keydown',()=>uso=Date.now(),true);setInterval(async()=>{if(Date.now()-uso<90000||document.querySelector('dialog[open]'))return;try{const v=(await(await fetch('version.txt?'+Date.now(),{cache:'no-store'})).text()).trim();if(v&&V0&&v!==V0&&ls.g('vr')!==v){ls.s('vr',v);location.reload()}}catch{}},300000)}
 window.claude={use:n=>ns[n]||Promise.resolve(null)};
 /* archivos privados: se abren con un enlace que caduca */
 const B='/_blob/';new MutationObserver(()=>document.querySelectorAll(`img[src^="${B}"]`).forEach(i=>{const a=i.getAttribute('src').slice(B.length);i.removeAttribute('src');WEB.url?.(a).then(u=>i.src=u).catch(()=>{i.alt='No se ha podido abrir la foto'})})).observe(document.documentElement,{childList:true,subtree:true});

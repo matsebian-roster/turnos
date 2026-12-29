@@ -135,7 +135,8 @@ async function ficha(T: Awaited<ReturnType<typeof tableta>>, b: O) {
   const pru = await tabPersona(T, b.p, b.pin); if (!idOk(b.id) || !["in", "out"].includes(b.k)) throw new E("Fichaje no válido.");
   const n = mad(), ay = add(n.f, -1), E0: O[] = [];
   for (const r of await semanas("fichajes", mon(ay), mon(n.f))) for (const id in r.d.ev || {}) { const e = r.d.ev[id]; if (e && !e.anu && e.p === b.p && (e.f === n.f || e.f === ay)) E0.push(e); }
-  const orden = (f: string) => E0.filter((e) => e.f === f).sort((x, y) => x.m - y.m).at(-1)?.k, hoyK = orden(n.f), ayK = orden(ay);
+  const orden = (f: string) => E0.filter((e) => e.f === f).sort((x, y) => x.m - y.m).at(-1)?.k, hoyK = orden(n.f), ayIn = E0.filter((e) => e.f === ay && e.k === "in").sort((x, y) => x.m - y.m).at(-1)?.m,
+    ayK = ayIn != null && n.m + 1440 - ayIn > 960 ? "out" : orden(ay); // más de 16 horas: es una salida olvidada, no un turno abierto
   let f = n.f, m = n.m; const dentroHoy = hoyK && hoyK !== "out", dentroAy = !hoyK && ayK && ayK !== "out";
   if (b.k === "in" && (dentroHoy || dentroAy)) throw new E("Ya habías fichado la entrada.", 409);
   if (b.k === "out") { if (dentroAy) { f = ay; m += 1440; } else if (!dentroHoy) throw new E("No hay una entrada abierta.", 409); }
