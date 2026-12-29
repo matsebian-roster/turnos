@@ -1,1 +1,1 @@
-{"name": "Matsebian Turnos", "short_name": "Turnos", "start_url": "index.html", "scope": "./", "id": "index.html", "display": "standalone", "background_color": "#ffffff", "theme_color": "#20262e", "lang": "es", "icons": [{"src": "icono-panel.png", "sizes": "512x512", "type": "image/png"}]}
+{"name": "Matsebian Turnos", "short_name": "Turnos", "start_url": "index.html", "scope": "./", "id": "index.html", "display": "standalone", "background_color": "#ffffff", "theme_color": "#16417f", "lang": "es", "icons": [{"src": "icono-panel.png", "sizes": "512x512", "type": "image/png"}]}
