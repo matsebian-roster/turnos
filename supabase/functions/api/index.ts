@@ -30,13 +30,13 @@ const pinDe = async (p: string, x: O | undefined, pin: unknown) => { if (!x?.pin
 
 async function quien(tk: unknown) {
   if (typeof tk !== "string" || tk.length < 40) throw new E("sesion", 401);
-  const s = await q(sb.from("sesiones").select("p,exp,adm").eq("h", await hex(tk)).maybeSingle());
+  const s = await q(sb.from("sesiones").select("p,exp").eq("h", await hex(tk)).maybeSingle());
   if (!s || s.exp < new Date().toISOString()) throw new E("sesion", 401);
   const { P, S } = await plantilla(), x = P[s.p], h = mad().f, c = con(x, h);
   if (!c) throw new E("sesion", 401);
-  const cfg = await uno("cfg", "main") || {}; if (s.adm && !(cfg.prueba?.on && await q(sb.rpc("admin_es", { p_id: s.adm })))) throw new E("sesion", 401);
+  const cfg = await uno("cfg", "main") || {};
   const rol = rolDe(x), V: O = { ...MV0[rol], ...(cfg.mov?.[rol] || {}) };
-  return { p: s.p as string, x, l: c.l as string, P, S, cfg, rol, V, h, adm: s.adm as string | null };
+  return { p: s.p as string, x, l: c.l as string, P, S, cfg, rol, V, h };
 }
 type Q = Awaited<ReturnType<typeof quien>>;
 const cfgMin = (c: O) => { const o: O = {}; for (const k of ["mov", "fest", "aus", "foto"]) if (c[k]) o[k] = c[k]; o.pr = c.pr?.preaviso != null ? { preaviso: c.pr.preaviso } : {}; if (c.locales) o.locales = c.locales.map((l: O) => ({ id: l.id, n: l.n, eq: l.eq, et: l.et, rg: l.rg, ho: l.ho })); return o; };
@@ -63,11 +63,9 @@ async function datos(u: Q) {
   if (V.doc) for (const r of await lista("documentos")) if ((r.d.para || []).includes(p)) out.push({ c: "documentos", id: r.id, d: { t: r.d.t, x: r.d.x, m: r.d.m, aid: r.d.aid, hash: r.d.hash, cre: r.d.cre, para: [p], cs: r.d.cs?.[p] ? { [p]: "*" } : {}, fi: r.d.fi?.[p] ? { [p]: r.d.fi[p] } : {} } });
   if (V.nom) for (const r of await lista("nominas")) if (r.d.p === p) out.push({ c: "nominas", id: r.id, d: r.d });
   if (V.val) for (const r of await semanas("fichajes", add(mon(h), -56), h)) if (r.d.l === l) out.push({ c: "fichajes", id: r.id, d: r.d });
-  return { p, docs: out, ...(u.adm ? { lista: gente(u.P, u.cfg, h) } : {}) };
+  return { p, docs: out };
 }
-// modo pruebas: dirección entra en la app de cualquiera
-const gente = (P: Record<string, O>, cfg: O, h: string) => Object.keys(P).filter((k) => con(P[k], h)).map((k) => ({ p: k, n: `${P[k].nom} ${P[k].ape || ""}`.trim(), l: con(P[k], h).l, ln: (cfg.locales || []).find((l: O) => l.id === con(P[k], h).l)?.n || "", r: rolDe(P[k]) })).sort((a, b) => a.ln.localeCompare(b.ln) || a.n.localeCompare(b.n));
-const sesion = async (p: string, dias: number, adm: string | null = null) => { const tk = crypto.randomUUID() + crypto.randomUUID(); await q(sb.from("sesiones").delete().lt("exp", new Date().toISOString())); await q(sb.from("sesiones").insert({ h: await hex(tk), p, adm, exp: new Date(Date.now() + dias * 864e5).toISOString() })); return tk; };
+const sesion = async (p: string, dias: number) => { const tk = crypto.randomUUID() + crypto.randomUUID(); await q(sb.from("sesiones").delete().lt("exp", new Date().toISOString())); await q(sb.from("sesiones").insert({ h: await hex(tk), p, exp: new Date(Date.now() + dias * 864e5).toISOString() })); return tk; };
 const jefe = async (jwt: unknown) => { const { data, error } = await sb.auth.getUser(txt(jwt, 4000)); if (error || !data.user || !await q(sb.rpc("admin_es", { p_id: data.user.id }))) throw new E("No tienes permiso para eso.", 403); return data.user; };
 const claveOk = (x: unknown) => { const s = String(x ?? ""); if (s.length < 10 || s.length > 72) throw new E("La contraseña debe tener entre 10 y 72 caracteres."); return s; };
 const cuenta = async (email: string, nombre: string, password: string) => { const id = await q(sb.rpc("usuario_id", { p_email: email })); const { error } = id ? await sb.auth.admin.updateUserById(id, { password, email_confirm: true }) : await sb.auth.admin.createUser({ email, password, email_confirm: true }); if (error) { console.error(error.message); throw new E(/weak|pwned|password/i.test(error.message) ? "Esa contraseña es demasiado fácil. Elige otra." : "No se ha podido crear la cuenta.", 400); } await q(sb.rpc("admin_pon", { p_email: email, p_nombre: nombre })); };
@@ -165,8 +163,6 @@ Deno.serve(async (r) => {
       case "datos": return R(await datos(await quien(b.tk)));
       case "guarda": await guarda(await quien(b.tk), b); return R({});
       case "fichero": return R({ url: await fichero(await quien(b.tk), txt(b.aid, 60)) });
-      case "comolista": { await jefe(b.jwt); const cfg = await uno("cfg", "main") || {}; if (!cfg.prueba?.on) throw new E("El modo pruebas está apagado. Actívalo en el panel, en Tableta de fichaje.", 403); return R({ lista: gente((await plantilla()).P, cfg, mad().f) }); }
-      case "como": { let adm: string; if (b.tk) { const u = await quien(b.tk); if (!u.adm) throw new E("No tienes permiso para eso.", 403); adm = u.adm; } else adm = (await jefe(b.jwt)).id; const cfg = await uno("cfg", "main") || {}, p = txt(b.p, 40); if (!cfg.prueba?.on || !con((await plantilla()).P[p], mad().f)) throw new E("No se puede entrar como esa persona.", 403); const tk = await sesion(p, 1, adm); if (b.tk) await q(sb.from("sesiones").delete().eq("h", await hex(b.tk))); return R({ tk, p }); }
       case "usuarios": await jefe(b.jwt); return R({ lista: await q(sb.rpc("admin_lista")) });
       case "usuariopon": { await jefe(b.jwt); const em = txt(b.email, 120).trim().toLowerCase(); if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)) throw new E("Ese correo no es válido."); await cuenta(em, txt(b.nombre, 80).trim(), claveOk(b.clave)); return R({}); }
       case "usuarioquita": { const yo = await jefe(b.jwt), em = txt(b.email, 120).trim().toLowerCase(); if (em === yo.email?.toLowerCase()) throw new E("No puedes quitarte a ti mismo."); const id = await q(sb.rpc("usuario_id", { p_email: em })); await q(sb.rpc("admin_quita", { p_email: em })); if (id) await sb.auth.admin.deleteUser(id); return R({}); }
