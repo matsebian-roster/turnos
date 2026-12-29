@@ -111,6 +111,12 @@ async function tableta(code: unknown, ip: string) {
   if (!t || t.baja) { await freno("t:" + ip, 20); throw new E("Ese identificador no existe o se ha eliminado.", 401); }
   return { k, l: t.l as string, t, cfg };
 }
+// qué aparato usa cada identificador, cuándo se le vio por última vez y desde dónde
+async function visto(k: string, b: O, ip: string) {
+  if (!idOk(b.dev)) return; const n = (x: unknown, m: number) => typeof x === "number" && Number.isFinite(x) && Math.abs(x) <= m, g = b.geo && n(b.geo.lat, 90) && n(b.geo.lon, 180) ? { lat: b.geo.lat, lon: b.geo.lon, prec: Math.min(1e6, Math.round(Number(b.geo.prec) || 0)) } : {};
+  const o = { ap: txt(b.ap, 60), ip: txt(ip, 60), visto: new Date().toISOString(), ...(b.nueva ? { desde: new Date().toISOString() } : {}), fuera: null, ...g }, ya = await q(sb.from("tabletas").select("dev").eq("k", k).eq("dev", b.dev).maybeSingle());
+  if (ya) await q(sb.from("tabletas").update(o).eq("k", k).eq("dev", b.dev)); else { const { count } = await sb.from("tabletas").select("dev", { count: "exact", head: true }).eq("k", k); if ((count ?? 0) < 50) await sb.from("tabletas").insert({ k, dev: b.dev, ...o }); }
+}
 async function tabDatos(T: Awaited<ReturnType<typeof tableta>>) {
   const h = mad().f, { P } = await plantilla(), per: Record<string, O> = {}, out: O[] = [{ c: "cfg", id: "main", d: { ...cfgMin(T.cfg), mov: {}, tabs: { [T.k]: T.t } } }];
   for (const p in P) if (con(P[p], h)?.l === T.l) per[p] = mini(P[p]);
@@ -165,7 +171,8 @@ Deno.serve(async (r) => {
       case "usuarioquita": { const yo = await jefe(b.jwt), em = txt(b.email, 120).trim().toLowerCase(); if (em === yo.email?.toLowerCase()) throw new E("No puedes quitarte a ti mismo."); const id = await q(sb.rpc("usuario_id", { p_email: em })); await q(sb.rpc("admin_quita", { p_email: em })); if (id) await sb.auth.admin.deleteUser(id); return R({}); }
       case "altaver": { const v = await invita(b.v, ip); return R({ email: v.email, nombre: v.nombre }); }
       case "alta": { const v = await invita(b.v, ip), cl = claveOk(b.clave); await cuenta(v.email, v.nombre, cl); await q(sb.from("invitaciones").delete().eq("h", v.h)); return R({ email: v.email }); }
-      case "tab": return R(await tabDatos(await tableta(b.code, ip)));
+      case "tab": { const T = await tableta(b.code, ip); await visto(T.k, b, ip); return R(await tabDatos(T)); }
+      case "tabfuera": { const T = await tableta(b.code, ip); if (idOk(b.dev)) await q(sb.from("tabletas").update({ fuera: new Date().toISOString() }).eq("k", T.k).eq("dev", b.dev)); return R({}); }
       case "tabpin": await tabPersona(await tableta(b.code, ip), txt(b.p, 40), b.pin); return R({});
       case "tabficha": return R(await ficha(await tableta(b.code, ip), b));
     }
